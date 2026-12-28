@@ -4,70 +4,62 @@ import Exemplo from "../components/Exemplo.astro";
 import { GITHUB_URL, LICENSE, PROJECT } from "../consts";
 const conteudo = {
   title: "Revisor de notas SOAP que roda no seu computador | IA.med",
-  description: "Confere notas clínicas no formato SOAP: campos que faltam, conduta que não fecha com a queixa e sinais de alarme não registrados. O texto da nota não sai do computador.",
+  description: "Confere notas clínicas no formato SOAP: campos que faltam, CID fora do formato, itens do plano e rodapé. Regras fixas, sem IA, no seu computador.",
   nome: "Revisor de notas",
-  h1: "Uma segunda leitura da nota, <em>sem ela sair</em> do computador.",
-  resumo: "Confere notas no formato SOAP: o que ficou em branco, a conduta que não fecha com a queixa e os sinais de alarme que não aparecem. Aponta, e quem decide é quem assina.",
-  apoio: "Para instalar no computador, com um modelo de linguagem local. O texto da nota fica nele.",
+  h1: "O que faltou preencher, <em>antes de assinar.</em>",
+  resumo: "Confere notas no formato SOAP: o que ficou em branco ou fora do formato. Não avalia o diagnóstico nem a conduta: isso é de quem assina.",
+  apoio: "Para instalar no computador. São regras fixas, sem modelo de linguagem.",
   botao: { texto: "Como instalar", href: "#tecnico" }, github: GITHUB_URL,
   perguntas: { titulo: "O que ele <em>confere.</em>", itens: [
-    { titulo: "O que faltou preencher", texto: "Cabeçalho, as cinco seções, CID em formato válido, itens do plano, sinais de alarme e rodapé. São regras fixas, que funcionam mesmo sem o modelo." },
-    { titulo: "O que não fecha", texto: "Um modelo local lê a nota e aponta quando a queixa, o exame e a conduta não combinam, ou quando falta registrar um sinal de alarme." },
+    { titulo: "O que faltou preencher", texto: "Cabeçalho, as cinco seções, CID em formato válido, itens do plano, orientação sobre sinais de alarme e rodapé." },
     { titulo: "Onde mexer", texto: "Devolve uma lista de achados ou a própria nota com os avisos no lugar. Nenhuma linha do seu texto é alterada." },
   ] },
   leitura: { titulo: "Aviso é sugestão, <em>não veredito.</em>", itens: [
-    { t: "Sem aviso não é nota certa", d: "A checagem de coerência é feita por um modelo de linguagem e erra dos dois lados: deixa passar problema e aponta o que não existe." },
+    { t: "Sem aviso não é nota certa", d: "Ele confere se os campos estão lá, não se o que está escrito faz sentido." },
     { t: "Ele só sabe o que está escrito", d: "Não conhece o paciente. Aponta o que pode ter faltado na nota, e a responsabilidade continua de quem assina." },
-    { t: "Cada achado diz de onde veio", d: "Regra é conferência fixa de formato. Semântica é leitura do modelo, e merece mais desconfiança." },
     { t: "Foi feito para um modelo de nota", d: "As regras seguem um template específico de telemedicina. Para outro formato, é preciso ajustá-las." },
   ] },
   faq: [
-    { p: "O texto da nota vai para algum servidor?", r: "Não. Ele vai só para o modelo que roda no seu computador. Se alguém configurar um endereço de fora, o programa recusa e para. Nada é gravado: sem banco, sem cache e sem registro do conteúdo." },
+    { p: "O texto da nota vai para algum servidor?", r: "O programa não envia nada: sem rede, sem banco e sem registro do conteúdo. Mas, se você usar pelo Claude, o texto da conversa vai para o Claude." },
     { p: "Posso usar pelo Claude na internet?", r: "Não há conector na internet, de propósito. Ele liga a um programa no seu computador. Atenção: se você colar a nota numa conversa do Claude, o texto vai para o Claude. Para que ela não saia da máquina, use a linha de comando." },
-    { p: "Serve para decidir a conduta?", r: "Não. Não foi validado clinicamente, não passou por órgão regulador e não é dispositivo médico nem apoio à decisão clínica." },
-    { p: "Funciona sem o modelo?", r: "Sim, só com as regras de formato. A resposta avisa que a checagem de coerência não rodou e por quê." },
+    { p: "Serve para decidir a conduta?", r: "Não. Ele só confere o preenchimento e não analisa o caso do paciente." },
   ],
   tecnico: { titulo: "Código aberto, <em>na sua máquina.</em>", desc: `<code>${PROJECT}</code>, licença ${LICENSE}. <a class="passo-link" href="${GITHUB_URL}" target="_blank" rel="noopener">Ver no GitHub</a>`, blocos: [
     { titulo: "Instalar e conferir uma nota", partes: [
-      { p: "Precisa de Python 3.12+, uv e, para a checagem de coerência, um modelo local. O endereço do modelo tem de ser localhost." },
+      { p: "Precisa de Python 3.12+ e uv." },
       { code: `git clone ${GITHUB_URL}.git
 cd revisor-notas-mcp
 uv sync
 cp .env.example .env
 
-uv run revisor-cli llm                        # confirma o LLM local
 uv run revisor-cli validar nota.txt           # ou cole a nota no stdin
-uv run revisor-cli validar nota.txt --sem-llm # só as regras
 uv run revisor-cli anotar nota.txt            # a nota com os avisos` },
     ] },
     { titulo: "Ligar a um cliente MCP", partes: [
       { p: "O cliente e o modelo dele também leem a nota. Para que ela não saia da máquina, o cliente também precisa usar um modelo local." },
       { code: `claude mcp add revisor-notas --scope user \\
-  -e QWEN_ENDPOINT=http://127.0.0.1:8080/v1 \\
-  -e QWEN_MODEL=local-model \\
   -- uv --directory /caminho/para/revisor-notas-mcp run revisor-notas-mcp` },
     ] },
     { titulo: "Ferramentas", partes: [
       { code: `validar_nota_soap(texto_nota: str) -> {
   total_erros, total_avisos,
-  problemas: [{secao, severidade, descricao, sugestao, origem}],
-  checagem_semantica_feita, motivo_semantica_pulada, aviso
+  problemas: [{secao, severidade, descricao, sugestao}],
+  aviso
 }
 
 sugerir_correcoes(texto_nota: str) -> {
-  nota_anotada, total_anotacoes,
-  checagem_semantica_feita, motivo_semantica_pulada, aviso
+  nota_anotada, total_anotacoes, aviso
 }`, lang: "text" },
-      { p: "Na nota anotada, cada problema aparece uma vez, no fim da primeira seção que ele cita. O que não tem seção na nota vai para um bloco no topo." },
+      { p: "Na nota anotada, cada problema aparece uma vez, no fim da seção a que se refere. O que não tem seção na nota vai para um bloco no topo." },
     ] },
   ] },
-  rodape: "Não é apoio à decisão clínica nem dispositivo médico, e não foi validado clinicamente. A responsabilidade pela nota é de quem assina.",
+  rodape: "Confere só o preenchimento. A responsabilidade pela nota é de quem assina.",
 } as const;
-// Saída real de validar_nota_soap para uma nota sintética, com Qwen3.5 9B local (abreviada).
+// Saída real de validar_nota_soap para uma nota sintética, rodada em 28/12/2026 (abreviada).
 const linhas = [
-  { r: "Conduta não fecha com a queixa", v: "A queixa é dor torácica em aperto irradiando para o braço esquerdo, altamente sugestiva de síndrome coronariana aguda, mas a hipótese final é dor muscular e a conduta é analgésico comum." },
-  { r: "Sinais de alarme não registrados", v: "Sudorese, dispneia, palidez. Registre a investigação, mesmo que negativa." },
-  { r: "Erros de formato", v: "Nenhum" },
+  { r: "Erro na avaliação", v: "Nenhum CID na hipótese diagnóstica." },
+  { r: "Aviso no subjetivo", v: "Campos ausentes: Alergia, Hábitos." },
+  { r: "O que ele não olha", v: "Se o diagnóstico e a conduta estão certos." },
 ];
 ---
-<Pagina {...conteudo as any}><Exemplo slot="exemplo" pergunta="Nota inventada de dor no peito" data="Modelo local" titulo="2 avisos, 0 erros" linhas={linhas} pe="Saída real, abreviada, de uma nota sem paciente de verdade." /></Pagina>
+<Pagina {...conteudo as any}><Exemplo slot="exemplo" pergunta="Nota inventada de dor de garganta" data="28/12/2026" titulo="1 erro, 1 aviso" linhas={linhas} pe="Saída real, abreviada, de uma nota sem paciente de verdade." /></Pagina>
